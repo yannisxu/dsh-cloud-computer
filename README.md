@@ -15,7 +15,7 @@ Cloud Computer for DSH — persistent Miaoda history and Ark agents.
 ## v3.2.0 更新
 
 - 执行 Trace 改为任务导向：优先展示任务、时间、消耗和输出结果。
-- 时间使用真实创建、开始、完成时间；消耗包含事件、工具调用和 Agent 输出数量，Token 仅在事件实际上报时展示。
+- 时间使用真实创建、本轮开始、完成时间；消耗包含本轮事件、工具调用和 Agent 输出数量，Token 按逐次 `model_usage` 汇总，不把 Session 累计值重复计入。
 - Task/Session ID、原始错误与逐条事件仍保留，未上报 Token 时不估算费用。
 
 ## v3.1.0 更新

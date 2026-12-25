@@ -844,6 +844,8 @@ test('Trace overview prioritizes task, time, usage and output before raw events'
   }
   assert.match(source, /container-name:ark-cloud/);
   assert.match(source, /@container ark-cloud \(max-width:700px\)/);
+  assert.match(source, /session\.usage is\s+\/\/ cumulative|session\.usage is/);
+  assert.match(source, /readTraceUsage\(payload\?\.model_usage\)/);
   assert.match(source, /task\.result_summary \|\| eventText\(agentEvents\[agentEvents\.length - 1\]\) \|\| ''/);
   assert.doesNotMatch(source, /eventText\(agentEvents\[agentEvents\.length - 1\]\) \|\| task\.error/);
 });
@@ -852,7 +854,7 @@ test('Trace timing and token aggregation use only recorded values', async () => 
   const source = await readFile(path.join(root, 'src/client.js'), 'utf8');
   const match = source.match(/function traceDuration[\s\S]*?(?=\n    function progressMessage)/);
   assert.ok(match);
-  const helpers = vm.runInNewContext(`(function(){${match[0]};return { traceDuration, traceTokenUsage };})()`, {
+  const helpers = vm.runInNewContext(`(function(){${match[0]};return { traceDuration, traceTokenUsage, currentTurnEvents };})()`, {
     dateValue(value) {
       if (!value) return null;
       const date = new Date(value);
@@ -862,8 +864,24 @@ test('Trace timing and token aggregation use only recorded values', async () => 
   assert.equal(helpers.traceDuration('2026-12-26T00:00:00Z', '2026-12-26T00:00:01.500Z'), '1.5s');
   assert.equal(helpers.traceDuration('2026-12-26T00:00:00Z', null), null);
   assert.deepEqual(JSON.parse(JSON.stringify(helpers.traceTokenUsage([
-    { payload: { usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 } } },
-    { payload: { token_usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 } } },
+    { payload: { model_usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 } } },
+    { payload: { model_usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 } } },
+    { type: 'session.usage', payload: { usage: { input_tokens: 999, output_tokens: 999 } } },
   ]))), { inputTokens: 15, outputTokens: 5, totalTokens: 20 });
   assert.equal(helpers.traceTokenUsage([{ payload: {} }]), null);
+  const oldEvents = [
+    { provider_event_id: 'old-message', type: 'agent.message', created_at: '2026-12-26T00:00:01Z' },
+    { provider_event_id: 'old-idle', type: 'session.status_idle', created_at: '2026-12-26T00:00:02Z' },
+  ];
+  const newEvents = [
+    { provider_event_id: 'new-user', type: 'user.message', created_at: '2026-12-26T00:01:00Z' },
+    { provider_event_id: 'new-message', type: 'agent.message', created_at: '2026-12-26T00:01:03Z' },
+  ];
+  const events = [...oldEvents, ...newEvents];
+  const task = {
+    turn_started_at: '2026-12-26T00:00:59Z', turn_anchor_event_id: 'old-idle',
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(helpers.currentTurnEvents(task, events))), newEvents);
+  assert.deepEqual(JSON.parse(JSON.stringify(helpers.currentTurnEvents({ ...task, turn_anchor_event_id: null }, events))), newEvents);
+  assert.deepEqual(JSON.parse(JSON.stringify(helpers.currentTurnEvents(task, oldEvents))), []);
 });

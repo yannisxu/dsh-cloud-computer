@@ -68,7 +68,7 @@ window.__ModuleLoader__.load({
       prompt: '任务要求',
       result: 'Agent 回复',
       taskError: '这次任务未能完成',
-      taskErrorHint: '你可以稍后重试；如需定位原因，请展开下方“技术明细”。',
+      taskErrorHint: '你可以稍后重试；如需定位原因，请展开下方“执行 Trace”。',
       repository: '仓库',
       ref: '分支 / Ref',
       createdAt: '创建时间',
@@ -100,21 +100,23 @@ window.__ModuleLoader__.load({
       eventCount: '{count} 条',
       eventPayload: '事件数据',
       noEvents: '暂无执行 Trace。',
-      traceTask: '任务',
+      traceTask: '任务（本轮）',
       traceTime: '时间',
       traceUsage: '消耗',
-      traceOutput: '输出结果',
-      traceDuration: '总耗时',
-      traceStartedAt: '开始时间',
+      traceOutput: '输出结果（本轮）',
+      traceDuration: '本轮耗时',
+      traceStartedAt: '本轮开始时间',
       traceCompletedAt: '完成时间',
       traceInProgress: '进行中',
       traceToolCalls: '工具调用',
       traceAgentMessages: 'Agent 输出',
-      traceTokenNotReported: '云端事件未上报 Token 用量，不估算费用',
+      traceTokenNotReported: '本轮模型事件未上报 Token 明细，不估算费用',
       traceInputTokens: '输入 Token',
       traceOutputTokens: '输出 Token',
       traceTotalTokens: '总 Token',
+      traceCacheReadTokens: '缓存读取 Token',
       traceNoOutput: '暂无输出结果',
+      traceTaskPending: '本轮任务指令正在提交',
       live: 'SSE 实时更新',
       connecting: '正在连接事件流',
       reconnecting: '连接中断，正在恢复',
@@ -212,7 +214,7 @@ window.__ModuleLoader__.load({
       prompt: 'Task request',
       result: 'Agent response',
       taskError: 'This task did not complete',
-      taskErrorHint: 'Try again later, or expand Technical details below to inspect the cause.',
+      taskErrorHint: 'Try again later, or expand Execution Trace below to inspect the cause.',
       repository: 'Repository',
       ref: 'Branch / ref',
       createdAt: 'Created',
@@ -244,21 +246,23 @@ window.__ModuleLoader__.load({
       eventCount: '{count} events',
       eventPayload: 'Event data',
       noEvents: 'No execution Trace yet.',
-      traceTask: 'Task',
+      traceTask: 'Task (current turn)',
       traceTime: 'Time',
       traceUsage: 'Usage',
-      traceOutput: 'Output',
-      traceDuration: 'Total duration',
-      traceStartedAt: 'Started',
+      traceOutput: 'Output (current turn)',
+      traceDuration: 'Current-turn duration',
+      traceStartedAt: 'Current turn started',
       traceCompletedAt: 'Completed',
       traceInProgress: 'In progress',
       traceToolCalls: 'Tool calls',
       traceAgentMessages: 'Agent outputs',
-      traceTokenNotReported: 'Cloud events did not report token usage; cost is not estimated',
+      traceTokenNotReported: 'Current-turn model events did not report token details; cost is not estimated',
       traceInputTokens: 'Input tokens',
       traceOutputTokens: 'Output tokens',
       traceTotalTokens: 'Total tokens',
+      traceCacheReadTokens: 'Cache-read tokens',
       traceNoOutput: 'No output yet',
+      traceTaskPending: 'Submitting this turn’s task',
       live: 'Live SSE',
       connecting: 'Connecting event stream',
       reconnecting: 'Reconnecting event stream',
@@ -355,6 +359,7 @@ window.__ModuleLoader__.load({
     .ark-trace-metric span{display:block;color:var(--dsw-alias-label-caption);font-size:11px}.ark-trace-metric strong{display:block;margin-top:3px;color:var(--dsw-alias-label-primary);font-size:12px;font-weight:500;overflow-wrap:anywhere}
     .ark-trace-tokens{margin:8px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px;overflow-wrap:anywhere}
     .ark-trace-output{margin:0;max-height:360px;overflow:auto}
+    .ark-trace-chevron{flex:none;transition:transform .15s ease}.ark-technical[open]>summary .ark-trace-chevron{transform:rotate(180deg)}
     @container ark-cloud (max-width:700px){.ark-trace-time-grid,.ark-trace-usage-grid{grid-template-columns:1fr}}
     `;
 
@@ -489,6 +494,7 @@ window.__ModuleLoader__.load({
       clock: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z', 'M12 7v5l3 2'],
       activity: ['M3 12h4l2-6 4 12 2-6h6'],
       check: ['m5 12 4 4L19 6'],
+      chevronDown: ['m6 9 6 6 6-6'],
       alert: ['M12 9v4m0 4v.01', 'M10.3 4.2 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z'],
       external: ['M14 5h5v5m0-5-8 8', 'M18 13v6H5V6h6'],
       cloud: ['M7 18h11a4 4 0 0 0 .5-8A6 6 0 0 0 7 8a5 5 0 0 0 0 10Z'],
@@ -610,6 +616,7 @@ window.__ModuleLoader__.load({
         inputTokens: ['inputTokens', 'input_tokens', 'promptTokens', 'prompt_tokens'],
         outputTokens: ['outputTokens', 'output_tokens', 'completionTokens', 'completion_tokens'],
         totalTokens: ['totalTokens', 'total_tokens'],
+        cacheReadTokens: ['cacheReadTokens', 'cache_read_input_tokens', 'cache_read_tokens'],
       };
       const result = {};
       for (const [target, keys] of Object.entries(aliases)) {
@@ -624,8 +631,9 @@ window.__ModuleLoader__.load({
       let found = false;
       for (const event of events) {
         const payload = event?.payload;
-        const candidates = [payload?.usage, payload?.token_usage, payload?.message?.usage, payload?.data?.usage, payload?.response?.usage];
-        const usage = candidates.map(readTraceUsage).find(Boolean);
+        // Ark span.model_request_end.model_usage is per request. session.usage is
+        // cumulative for the whole Session and must not be summed into a turn.
+        const usage = readTraceUsage(payload?.model_usage);
         if (!usage) continue;
         found = true;
         for (const [key, value] of Object.entries(usage)) total[key] = (total[key] || 0) + value;
@@ -637,12 +645,30 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'ark-trace-metric' }, h('span', null, label), h('strong', null, value));
     }
 
+    function currentTurnEvents(task, events) {
+      if (!task.turn_started_at) return events;
+      const anchorIndex = task.turn_anchor_event_id
+        ? events.findIndex((event) => event.provider_event_id === task.turn_anchor_event_id)
+        : -1;
+      if (anchorIndex >= 0) return events.slice(anchorIndex + 1);
+      const startedAt = dateValue(task.turn_started_at)?.getTime();
+      if (!Number.isFinite(startedAt)) return [];
+      return events.filter((event) => {
+        const createdAt = dateValue(event.created_at)?.getTime();
+        return Number.isFinite(createdAt) && createdAt >= startedAt;
+      });
+    }
+
     function TraceOverview({ task, events, t }) {
-      const usage = traceTokenUsage(events);
-      const toolCalls = events.filter((event) => event.type === 'agent.tool_use').length;
-      const agentEvents = events.filter((event) => event.type === 'agent.message');
+      const turnEvents = currentTurnEvents(task, events);
+      const usage = traceTokenUsage(turnEvents);
+      const toolCalls = turnEvents.filter((event) => event.type === 'agent.tool_use').length;
+      const agentEvents = turnEvents.filter((event) => event.type === 'agent.message');
+      const userEvents = turnEvents.filter((event) => event.type === 'user.message');
+      const currentPrompt = eventText(userEvents[userEvents.length - 1]);
+      const prompt = currentPrompt || (task.turn_started_at ? t('traceTaskPending') : task.prompt);
       const output = task.result_summary || eventText(agentEvents[agentEvents.length - 1]) || '';
-      const duration = traceDuration(task.started_at || task.created_at, task.completed_at);
+      const duration = traceDuration(task.turn_started_at || task.started_at || task.created_at, task.completed_at);
       const pending = ['queued', 'running'].includes(task.status);
       const completionText = task.completed_at ? fullTime(task.completed_at) : (pending ? t('traceInProgress') : '—');
       const tokenText = usage
@@ -650,23 +676,24 @@ window.__ModuleLoader__.load({
             ['traceInputTokens', usage.inputTokens],
             ['traceOutputTokens', usage.outputTokens],
             ['traceTotalTokens', usage.totalTokens],
+            ['traceCacheReadTokens', usage.cacheReadTokens],
           ].filter(([, value]) => Number.isSafeInteger(value)).map(([key, value]) => `${t(key)} ${value.toLocaleString()}`).join(' · ')
         : t('traceTokenNotReported');
       return h('div', { className: 'ark-trace-overview', 'aria-label': t('events') },
         h('section', { className: 'ark-trace-block', 'aria-label': t('traceTask') },
           h('h3', { className: 'ark-trace-heading' }, t('traceTask')),
-          h('p', { className: 'ark-trace-task' }, task.prompt || t('noPrompt'))),
+          h('p', { className: 'ark-trace-task' }, prompt || t('noPrompt'))),
         h('section', { className: 'ark-trace-block', 'aria-label': t('traceTime') },
           h('h3', { className: 'ark-trace-heading' }, t('traceTime')),
           h('div', { className: 'ark-trace-time-grid' },
             traceMetric(t('createdAt'), fullTime(task.created_at)),
-            traceMetric(t('traceStartedAt'), fullTime(task.started_at)),
+            traceMetric(t('traceStartedAt'), fullTime(task.turn_started_at || task.started_at)),
             traceMetric(t('traceCompletedAt'), completionText),
             traceMetric(t('traceDuration'), duration || (pending ? t('traceInProgress') : '—')))),
         h('section', { className: 'ark-trace-block', 'aria-label': t('traceUsage') },
           h('h3', { className: 'ark-trace-heading' }, t('traceUsage')),
           h('div', { className: 'ark-trace-usage-grid' },
-            traceMetric(t('events'), String(events.length)),
+            traceMetric(t('events'), String(turnEvents.length)),
             traceMetric(t('traceToolCalls'), String(toolCalls)),
             traceMetric(t('traceAgentMessages'), String(agentEvents.length))),
           h('p', { className: 'ark-trace-tokens' }, tokenText)),
@@ -761,7 +788,7 @@ window.__ModuleLoader__.load({
     function TechnicalDetails({ task, events, streamStatus, t }) {
       const repo = task.repo_url ? safeHttpUrl(task.repo_url) : null;
       return h('details', { className: 'ark-technical' },
-        h('summary', null, h('span', null, t('events')), h('small', null, t('technicalSummary'))),
+        h('summary', null, h('span', null, t('events')), h('small', null, t('technicalSummary')), h(Icon, { name: 'chevronDown', className: 'ark-trace-chevron' })),
         h('div', { className: 'ark-technical-body' },
           h(TraceOverview, { task, events, t }),
           h('div', { className: 'ark-technical-meta' },
