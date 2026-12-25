@@ -1,0 +1,47 @@
+{
+  "name": "@dsh-local/view-71f7db8a-23bc-4a29-b6b8-41209df6786b",
+  "version": "3.2.0",
+  "type": "module",
+  "description": "Cloud Computer for DSH with persistent cloud conversations and an execution Trace focused on task, time, usage, and output.",
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src/bridge.js",
+    "src/client.js",
+    "src/generated-config.js",
+    "scripts/build.mjs",
+    "tests",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/build.mjs && node --check index.js && node --check client.js && node --test tests/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

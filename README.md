@@ -30,3 +30,13 @@ Cloud Computer for DSH — persistent Miaoda history and Ark agents.
 任务、消息和执行事件保存在妙搭 PostgreSQL；登录凭证按用户隔离并保存在 DSH 凭证服务中。历史栏和上次会话按用户恢复。
 
 需要 DSH `0.3.0-rc.1` 或兼容版本。
+
+## 源码与验证
+
+插件完整源码位于 [`plugin/`](plugin/)，与 Release 安装包内的 `package/` 对应。
+
+```bash
+cd plugin
+npm run check
+npm pack
+```

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "云电脑",
+    "description": "在 DSH 中与云电脑连续对话：云端保存历史与多轮上下文；执行 Trace 聚焦任务、时间、消耗和输出结果。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

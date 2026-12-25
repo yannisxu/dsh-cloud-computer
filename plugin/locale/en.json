@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Cloud Computer",
+    "description": "Chat with Cloud Computer in DSH: persistent history and multi-turn Ark sessions, with an execution Trace for task, time, usage, and output.",
+    "detail": "docs/DETAIL.md"
+  }
+}
