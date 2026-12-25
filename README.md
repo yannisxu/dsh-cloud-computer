@@ -8,9 +8,15 @@ Cloud Computer for DSH — persistent Miaoda history and Ark agents.
 2. 粘贴最新 Release 的安装包直链并确认安装。
 3. 打开左侧 **云电脑**，使用飞书账号完成登录。
 
-- 最新版本：**v3.1.0**
-- Release 与安装包：<https://github.com/yannisxu/dsh-cloud-computer/releases/tag/v3.1.0>
+- 最新版本：**v3.2.0**
+- Release 与安装包：<https://github.com/yannisxu/dsh-cloud-computer/releases/tag/v3.2.0>
 - 妙搭安装/下载页：<https://bytedance.feishuapp.com/app/app_17m1k10e9vz>
+
+## v3.2.0 更新
+
+- 执行 Trace 改为任务导向：优先展示任务、时间、消耗和输出结果。
+- 时间使用真实创建、开始、完成时间；消耗包含事件、工具调用和 Agent 输出数量，Token 仅在事件实际上报时展示。
+- Task/Session ID、原始错误与逐条事件仍保留，未上报 Token 时不估算费用。
 
 ## v3.1.0 更新
 
